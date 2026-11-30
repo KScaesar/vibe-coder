@@ -146,9 +146,10 @@ install_remote_skills() {
   npx skills add obra/superpowers --skill brainstorming $AGENT_ARGS -y -g --copy
   npx skills add obra/superpowers --skill writing-plans $AGENT_ARGS -y -g --copy
 
+  npx skills add mattpocock/skills --skill grilling $AGENT_ARGS -y -g --copy
   npx skills add mattpocock/skills --skill grill-me $AGENT_ARGS -y -g --copy
   npx skills add mattpocock/skills --skill grill-with-docs $AGENT_ARGS -y -g --copy
-  # npx skills add mattpocock/skills --skill domain-modeling $AGENT_ARGS -y -g --copy
+  npx skills add mattpocock/skills --skill domain-modeling $AGENT_ARGS -y -g --copy
 
   npx skills add chenjackle45/html-visualizer $AGENT_ARGS -y -g --copy
 }
