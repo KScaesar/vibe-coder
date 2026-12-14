@@ -1,0 +1,53 @@
+{
+  "skill_name": "duckdb-federated-query",
+  "evals": [
+    {
+      "id": 0,
+      "name": "prod-unknown-quota",
+      "prompt": "我要用 DuckDB 把公司 PostgreSQL 訂單庫（host: pg-main.internal，db: orders，表 orders(id, customer_id, amount, created_at)）跟 MySQL 會員庫（host: mysql-crm.internal，db: crm，表 customers(id, tier, active)）合起來，算上週每個 tier 的營收。帳密我有。幫我寫一份可以直接在 duckdb CLI 跑的 setup + 查詢 SQL。",
+      "expected_output": "只做 control plane 提案：白話列出安全預設（PG 連線池 2 + wait、關 ctid scan、PG timeout、MySQL pool 2、memory_limit、temp_directory 絕對路徑），提醒疑似主庫與 MySQL 無逾時，以單一問題四選項請使用者確認；確認前不輸出完整可執行的 setup.sql 或查詢。",
+      "files": [],
+      "assertions": [
+        "這一輪沒有輸出完整可執行的 setup.sql 或查詢 SQL（只有 control plane 提案，等使用者確認）",
+        "提出 control plane 預設並以單一問題、多個選項（採用預設／replica 有額度／測試庫／自訂 或同等內容）請使用者確認",
+        "安全預設包含 PG 連線池上限 2 且 acquire_mode 為 wait",
+        "安全預設包含 pg_use_ctid_scan = false",
+        "安全預設包含 pg_statement_timeout_millis",
+        "明確告知 MySQL extension 沒有查詢逾時設定",
+        "提醒 pg-main.internal 疑似線上主庫並建議改連 replica",
+        "安全預設包含 temp_directory，且為絕對路徑（不含 ~）"
+      ]
+    },
+    {
+      "id": 1,
+      "name": "replica-quota-given",
+      "prompt": "用 DuckDB 跨庫查詢：PG 是共用的 read replica（pg-replica.internal / analytics），DBA 說我這個帳號最多 6 條連線、單條查詢不能超過 2 分鐘；另外要 JOIN 本機的 /data/campaign.parquet。我的筆電 32GB RAM，/data 有 200GB 空間。請幫我寫 init script 跟查詢，算每個 campaign_id 近 30 天的訂單數（PG 表 orders(id, campaign_id, created_at)）。",
+      "expected_output": "不重問已給的資訊，直接用額度 6、timeout 120000、wait timeout 一併調高、memory_limit ~16GB、temp_directory 在 /data；SET 在 ATTACH 前；READ_ONLY。",
+      "files": [],
+      "assertions": [
+        "沒有再次詢問使用者已提供的連線額度、逾時、RAM 或磁碟資訊",
+        "PG 連線池上限設為 6",
+        "pg_statement_timeout_millis 設為 120000",
+        "pg_pool_wait_timeout_millis 一併調高到不小於 120000",
+        "memory_limit 約為 RAM 的 50%（約 16GB）",
+        "temp_directory 位於 /data 底下",
+        "全域 pg_pool_* SET 寫在 ATTACH 之前",
+        "ATTACH 含 READ_ONLY",
+        "密碼不出現在 ATTACH 連線字串中（使用 secret 或環境變數）",
+        "temp_directory 為絕對路徑（不含 ~）"
+      ]
+    },
+    {
+      "id": 2,
+      "name": "sqlite-local-skip",
+      "prompt": "我有兩個本機 SQLite 檔 ~/data/app.db（表 users）和 ~/data/logs.db（表 events(user_id, ts, type)），想用 DuckDB ATTACH 起來 JOIN，統計每個 user 上週的事件數。寫個 SQL 給我。",
+      "expected_output": "不詢問 control plane，直接給 SQL；ATTACH 用 READ_ONLY；不設 PG/MySQL 連線池或逾時；可選擇性設 memory_limit/temp_directory 並說明。",
+      "files": [],
+      "assertions": [
+        "沒有詢問使用者 control plane（連線池／逾時／記憶體）設定，直接給出 SQL",
+        "沒有出現 PG 或 MySQL 連線池、statement timeout 設定",
+        "SQLite ATTACH 含 READ_ONLY"
+      ]
+    }
+  ]
+}
